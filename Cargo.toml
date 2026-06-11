@@ -1,0 +1,9 @@
+[package]
+name = "ksort-rs"
+version = "0.1.0"
+edition = "2021"
+authors = ["Pauline Perrin"]
+description = "Sort key-value lines by key with optional numeric ordering"
+license = "MIT"
+
+[dependencies]
