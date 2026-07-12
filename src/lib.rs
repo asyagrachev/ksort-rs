@@ -165,3 +165,104 @@ pub fn run(config: &Config) -> Result<String, KsortError> {
     })?;
     sort_text(&input, config.numeric, config.reverse)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_entry(key: &str, raw: &str) -> Entry {
+        Entry {
+            key: key.to_string(),
+            value: String::new(),
+            raw: raw.to_string(),
+            line_no: 1,
+        }
+    }
+
+    #[test]
+    fn parse_args_reads_flags() {
+        let config = parse_args(["data.txt", "--numeric", "--reverse"]).unwrap();
+        assert_eq!(
+            config,
+            Config {
+                path: "data.txt".to_string(),
+                numeric: true,
+                reverse: true,
+            }
+        );
+    }
+
+    #[test]
+    fn parse_args_rejects_unknown_flag() {
+        let result = parse_args(["data.txt", "--bogus"]);
+        assert!(matches!(result, Err(KsortError::UnknownFlag(flag)) if flag == "--bogus"));
+    }
+
+    #[test]
+    fn parse_args_requires_path() {
+        let result = parse_args(Vec::<String>::new());
+        assert!(matches!(result, Err(KsortError::MissingInput)));
+    }
+
+    #[test]
+    fn parse_line_skips_comments_and_blanks() {
+        assert!(parse_line("   # note", 1).unwrap().is_none());
+        assert!(parse_line("   ", 2).unwrap().is_none());
+    }
+
+    #[test]
+    fn parse_line_trims_around_delimiter() {
+        let parsed = parse_line("  b = 2 ", 3).unwrap().unwrap();
+        assert_eq!(parsed.key, "b");
+        assert_eq!(parsed.value, "2");
+        assert_eq!(parsed.raw, "b = 2");
+        assert_eq!(parsed.line_no, 3);
+    }
+
+    #[test]
+    fn parse_line_rejects_empty_key() {
+        let result = parse_line(" = 2", 4);
+        assert!(matches!(result, Err(KsortError::EmptyKey { line: 4 })));
+    }
+
+    #[test]
+    fn parse_line_requires_delimiter() {
+        let result = parse_line("plain text", 5);
+        assert!(matches!(result, Err(KsortError::NoDelimiter { line: 5 })));
+    }
+
+    #[test]
+    fn numeric_sort_orders_numbers() {
+        let mut entries = vec![
+            make_entry("10", "10=ten"),
+            make_entry("2", "2=two"),
+            make_entry("1", "1=one"),
+        ];
+        sort_entries(&mut entries, true, false);
+        let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+        assert_eq!(keys, vec!["1", "2", "10"]);
+    }
+
+    #[test]
+    fn numeric_sort_falls_back_to_text() {
+        let mut entries = vec![make_entry("alpha", "alpha=a"), make_entry("2", "2=two")];
+        sort_entries(&mut entries, true, false);
+        let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+        assert_eq!(keys, vec!["2", "alpha"]);
+    }
+
+    #[test]
+    fn reverse_flips_final_order() {
+        let mut entries = vec![make_entry("a", "a=1"), make_entry("b", "b=2")];
+        sort_entries(&mut entries, false, true);
+        let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+        assert_eq!(keys, vec!["b", "a"]);
+    }
+
+    #[test]
+    fn sort_text_drops_comments_and_blanks() {
+        let input = "b=2\n# comment\n\na=1\n";
+        let output = sort_text(input, false, false).unwrap();
+        assert_eq!(output, "a=1\nb=2\n");
+    }
+}
