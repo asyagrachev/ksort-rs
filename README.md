@@ -45,6 +45,12 @@ Non-numeric keys fall back to plain string order, so mixed files do not fail the
 - Numeric mode uses signed 128-bit integers.
 - There is no in-place rewrite mode.
 
+## Exit codes
+
+- `0`: sorted output written.
+- `1`: file read or record parse failed.
+- `2`: command line usage error.
+
 ## Tests
 
 ```
